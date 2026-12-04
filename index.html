@@ -364,32 +364,33 @@
       }
     }
 
-    // 從 GitHub Contents API 讀取 derek9501/calendar 的最新 data/events.json（避開快取）
+    // 從 GitHub Contents API 讀取 derek9501/calendar 的最新 data/events.json（避開快取）（舊）（已刪）
+    // 直接讀取同網域靜態檔 ./data/events.json（不呼叫 api.github.com）
     async function fetchEventsFromGitHub() {
-      const cfg = getConfig();
       try {
-        const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.filePath}?ref=${encodeURIComponent(cfg.branch)}&t=${Date.now()}`;
-        const headers = { Accept: "application/vnd.github+json" };
-        if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
+        const res = await fetch(`./data/events.json?t=${Date.now()}`, {
+          cache: "no-store"
+        });
+        if (!res.ok) {
+          throw new Error(`讀取 ./data/events.json 失敗 (${res.status})`);
+        }
 
-        const res = await fetch(url, { headers, cache: "no-store" });
-        if (!res.ok) throw new Error(`讀取 ${cfg.filePath} 失敗 (${res.status})`);
         const data = await res.json();
+        if (!Array.isArray(data)) {
+          throw new Error("data/events.json 格式不是陣列");
+        }
 
-        // 正確解碼 UTF-8 Base64（支援中文字）
-        const binary = atob(data.content.replace(/\n/g, ""));
-        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-        const decodedText = new TextDecoder("utf-8").decode(bytes);
-        events = JSON.parse(decodedText);
+        events = data;
         localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(events));
         renderAll();
-        setStatus(`已從 ${cfg.owner}/${cfg.repo} 同步最新行程（共 ${events.length} 筆）。`, "ok");
+        setStatus(`已從靜態檔案 ./data/events.json 同步行程（共 ${events.length} 筆）。`, "ok");
       } catch (err) {
         events = JSON.parse(localStorage.getItem(STORAGE_CACHE_KEY) || "[]");
         renderAll();
         setStatus(`同步提醒：${err.message}`, "warn");
       }
     }
+
 
     // 透過 workflow_dispatch 觸發 derek9501/calendar 的 GitHub Actions
     async function dispatchWorkflow(inputs) {
