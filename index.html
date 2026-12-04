@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>derek9501/calendar 雲端同步日曆</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #e0e7ff;
+      color: #1e40af;
+    }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: 0.15s;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .cal-title { font-size: 1.15rem; font-weight: 700; }
+    .weekdays, .days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .weekdays div {
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding-bottom: 6px;
+    }
+    .day {
+      min-height: 84px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #fff;
+    }
+    .day:hover { border-color: var(--primary); }
+    .day.other-month { background: #f8fafc; color: #94a3b8; }
+    .day.selected { border: 2px solid var(--primary); background: #eff6ff; }
+    .day.today .day-num {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 999px;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .day-num { font-size: 0.85rem; font-weight: 600; }
+    .event-pill {
+      font-size: 0.74rem;
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 2px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+    .event-list {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .event-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .event-item small { color: var(--muted); display: block; }
+    .btn-del {
+      color: var(--danger);
+      border-color: #fecaca;
+      padding: 4px 9px;
+      font-size: 0.8rem;
+    }
+
+    .status-bar {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+    }
+    .status-ok { color: var(--success); font-weight: 600; }
+    .status-warn { color: var(--warn); font-weight: 600; }
+    .status-err { color: var(--danger); font-weight: 600; }
+
+    dialog {
+      border: none;
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 440px;
+      width: 92%;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>雲端同步日曆 <span class="badge" id="modeBadge">目標：derek9501/calendar（尚未設定 Token）</span></h1>
+      </div>
+      <div class="toolbar">
+        <button id="refreshBtn" type="button">重新同步 JSON</button>
+        <button id="openSettingsBtn" class="primary" type="button">GitHub 連線設定</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- 左側月曆 -->
+      <section class="card">
+        <div class="cal-header">
+          <button id="prevMonthBtn" type="button">← 上個月</button>
+          <div class="cal-title" id="monthLabel">2026 年 12 月</div>
+          <button id="nextMonthBtn" type="button">下個月 →</button>
+        </div>
+        <div class="weekdays">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div class="days" id="calendarGrid"></div>
+      </section>
+
+      <!-- 右側新增與當天行程 -->
+      <section class="card">
+        <h2 style="margin-top:0; font-size:1.05rem;">新增行程（觸發 GitHub Actions）</h2>
+        <form id="eventForm">
+          <div class="form-group">
+            <label for="evtDate">日期</label>
+            <input type="date" id="evtDate" required />
+          </div>
+          <div class="form-group">
+            <label for="evtTitle">行程標題</label>
+            <input type="text" id="evtTitle" placeholder="例如：物理小考複習" required />
+          </div>
+          <div class="form-group">
+            <label for="evtTime">時間（選填）</label>
+            <input type="time" id="evtTime" />
+          </div>
+          <div class="form-group">
+            <label for="evtNote">備註（選填）</label>
+            <textarea id="evtNote" rows="2" placeholder="補充說明..."></textarea>
+          </div>
+          <button type="submit" class="primary" id="submitBtn" style="width:100%;">
+            送出並寫入 derek9501/calendar
+          </button>
+        </form>
+
+        <div class="status-bar" id="statusBox">
+          狀態：已綁定 <code>derek9501/calendar</code>。請點擊右上角「GitHub 連線設定」貼入 Token 即可新增／刪除行程。
+        </div>
+
+        <h3 style="margin:18px 0 8px; font-size:0.98rem;" id="selectedDateHeading">當日行程</h3>
+        <div class="event-list" id="dayEventList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- GitHub 設定視窗 -->
+  <dialog id="settingsDialog">
+    <form id="settingsForm">
+      <h3 style="margin-top:0;">derek9501/calendar 連線設定</h3>
+      <p style="font-size:0.84rem; color:var(--muted);">
+        設定僅儲存在目前瀏覽器的 <code>localStorage</code>，不會上傳到任何第三方伺服器。
+      </p>
+      <div class="form-group">
+        <label for="cfgOwner">GitHub 帳號 / Owner</label>
+        <input type="text" id="cfgOwner" value="derek9501" required />
+      </div>
+      <div class="form-group">
+        <label for="cfgRepo">儲存庫名稱（Repository）</label>
+        <input type="text" id="cfgRepo" value="calendar" required />
+      </div>
+      <div class="form-group">
+        <label for="cfgBranch">分支（Branch）</label>
+        <input type="text" id="cfgBranch" value="main" required />
+      </div>
+      <div class="form-group">
+        <label for="cfgWorkflow">Workflow 檔名</label>
+        <input type="text" id="cfgWorkflow" value="manage-events.yml" required />
+      </div>
+      <div class="form-group">
+        <label for="cfgFilePath">資料檔路徑</label>
+        <input type="text" id="cfgFilePath" value="data/events.json" required />
+      </div>
+      <div class="form-group">
+        <label for="cfgToken">Fine-grained PAT（需 Actions: Read & Write）</label>
+        <input type="password" id="cfgToken" placeholder="github_pat_..." required />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" id="clearSettingsBtn">清除 Token</button>
+        <button type="button" id="closeDialogBtn">取消</button>
+        <button type="submit" class="primary">儲存設定</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const DEFAULT_CFG = {
+      owner: "derek9501",
+      repo: "calendar",
+      branch: "main",
+      workflow: "manage-events.yml",
+      filePath: "data/events.json",
+      token: ""
+    };
+
+    const STORAGE_CFG_KEY = "gh_cal_derek9501_calendar_cfg";
+    const STORAGE_CACHE_KEY = "gh_cal_derek9501_calendar_events";
+
+    let currentViewDate = new Date();
+    let selectedDateStr = formatDate(new Date());
+    let events = [];
+
+    const el = {
+      modeBadge: document.getElementById("modeBadge"),
+      monthLabel: document.getElementById("monthLabel"),
+      calendarGrid: document.getElementById("calendarGrid"),
+      evtDate: document.getElementById("evtDate"),
+      evtTitle: document.getElementById("evtTitle"),
+      evtTime: document.getElementById("evtTime"),
+      evtNote: document.getElementById("evtNote"),
+      submitBtn: document.getElementById("submitBtn"),
+      statusBox: document.getElementById("statusBox"),
+      selectedDateHeading: document.getElementById("selectedDateHeading"),
+      dayEventList: document.getElementById("dayEventList"),
+      settingsDialog: document.getElementById("settingsDialog")
+    };
+
+    function formatDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function getConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY)) || {};
+        return { ...DEFAULT_CFG, ...saved };
+      } catch {
+        return { ...DEFAULT_CFG };
+      }
+    }
+
+    function setStatus(html, type = "") {
+      const cls = type === "ok" ? "status-ok" : type === "warn" ? "status-warn" : type === "err" ? "status-err" : "";
+      el.statusBox.innerHTML = `<span class="${cls}">${html}</span>`;
+    }
+
+    function updateModeBadge() {
+      const cfg = getConfig();
+      if (cfg.token) {
+        el.modeBadge.textContent = `已連線：${cfg.owner}/${cfg.repo} (${cfg.branch})`;
+      } else {
+        el.modeBadge.textContent = `目標：${cfg.owner}/${cfg.repo}（尚未填入 Token）`;
+      }
+    }
+
+    // 從 GitHub Contents API 讀取 derek9501/calendar 的最新 data/events.json（避開快取）
+    async function fetchEventsFromGitHub() {
+      const cfg = getConfig();
+      try {
+        const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.filePath}?ref=${encodeURIComponent(cfg.branch)}&t=${Date.now()}`;
+        const headers = { Accept: "application/vnd.github+json" };
+        if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
+
+        const res = await fetch(url, { headers, cache: "no-store" });
+        if (!res.ok) throw new Error(`讀取 ${cfg.filePath} 失敗 (${res.status})`);
+        const data = await res.json();
+
+        // 正確解碼 UTF-8 Base64（支援中文字）
+        const binary = atob(data.content.replace(/\n/g, ""));
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        const decodedText = new TextDecoder("utf-8").decode(bytes);
+        events = JSON.parse(decodedText);
+        localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(events));
+        renderAll();
+        setStatus(`已從 ${cfg.owner}/${cfg.repo} 同步最新行程（共 ${events.length} 筆）。`, "ok");
+      } catch (err) {
+        events = JSON.parse(localStorage.getItem(STORAGE_CACHE_KEY) || "[]");
+        renderAll();
+        setStatus(`同步提醒：${err.message}`, "warn");
+      }
+    }
+
+    // 透過 workflow_dispatch 觸發 derek9501/calendar 的 GitHub Actions
+    async function dispatchWorkflow(inputs) {
+      const cfg = getConfig();
+      if (!cfg.token) {
+        throw new Error("請先點擊右上角「GitHub 連線設定」貼入 Fine-grained PAT。");
+      }
+
+      const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${encodeURIComponent(cfg.workflow)}/dispatches`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cfg.token}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ref: cfg.branch,
+          inputs
+        })
+      });
+
+      if (res.status !== 204) {
+        const msg = await res.text();
+        throw new Error(`觸發 Workflow 失敗 (${res.status})：${msg}`);
+      }
+    }
+
+    // 觸發後自動輪詢，等待 GitHub Actions 完成 commit（約 15~30 秒）
+    function pollAfterDispatch(expectedFn) {
+      let attempts = 0;
+      const maxAttempts = 8;
+      const timer = setInterval(async () => {
+        attempts++;
+        await fetchEventsFromGitHub();
+        if (expectedFn(events) || attempts >= maxAttempts) {
+          clearInterval(timer);
+          if (expectedFn(events)) {
+            setStatus("GitHub Actions 已寫入完成並同步最新畫面！", "ok");
+          } else {
+            setStatus("已送出任務，若 Actions 仍在排隊可稍後按「重新同步 JSON」。", "warn");
+          }
+        }
+      }, 5000);
+    }
+
+    function renderCalendar() {
+      const year = currentViewDate.getFullYear();
+      const month = currentViewDate.getMonth();
+      el.monthLabel.textContent = `${year} 年 ${month + 1} 月`;
+
+      const firstDayOfMonth = new Date(year, month, 1);
+      const startWeekday = firstDayOfMonth.getDay();
+      const startDate = new Date(year, month, 1 - startWeekday);
+      const todayStr = formatDate(new Date());
+
+      el.calendarGrid.innerHTML = "";
+      for (let i = 0; i < 42; i++) {
+        const cellDate = new Date(startDate);
+        cellDate.setDate(startDate.getDate() + i);
+        const dateStr = formatDate(cellDate);
+
+        const cell = document.createElement("div");
+        cell.className = "day";
+        if (cellDate.getMonth() !== month) cell.classList.add("other-month");
+        if (dateStr === todayStr) cell.classList.add("today");
+        if (dateStr === selectedDateStr) cell.classList.add("selected");
+
+        const numEl = document.createElement("div");
+        numEl.className = "day-num";
+        numEl.textContent = cellDate.getDate();
+        cell.appendChild(numEl);
+
+        const dayEvents = events.filter((e) => e.date === dateStr);
+        dayEvents.slice(0, 3).forEach((ev) => {
+          const pill = document.createElement("div");
+          pill.className = "event-pill";
+          pill.textContent = `${ev.time ? ev.time + " " : ""}${ev.title}`;
+          cell.appendChild(pill);
+        });
+
+        cell.addEventListener("click", () => {
+          selectedDateStr = dateStr;
+          el.evtDate.value = dateStr;
+          renderAll();
+        });
+
+        el.calendarGrid.appendChild(cell);
+      }
+    }
+
+    function renderDayEvents() {
+      el.selectedDateHeading.textContent = `${selectedDateStr} 的行程`;
+      const dayEvents = events
+        .filter((e) => e.date === selectedDateStr)
+        .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+      if (dayEvents.length === 0) {
+        el.dayEventList.innerHTML = `<div style="color:var(--muted); font-size:0.88rem;">這天還沒有安排行程。</div>`;
+        return;
+      }
+
+      el.dayEventList.innerHTML = "";
+      dayEvents.forEach((ev) => {
+        const item = document.createElement("div");
+        item.className = "event-item";
+        item.innerHTML = `
+          <div>
+            <strong>${escapeHtml(ev.title)}</strong>
+            <small>${ev.time ? "時間：" + escapeHtml(ev.time) : "全天"}${ev.note ? " ｜ " + escapeHtml(ev.note) : ""}</small>
+          </div>
+          <button type="button" class="btn-del">刪除</button>
+        `;
+        item.querySelector(".btn-del").addEventListener("click", () => handleDeleteEvent(ev));
+        el.dayEventList.appendChild(item);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderAll() {
+      updateModeBadge();
+      renderCalendar();
+      renderDayEvents();
+    }
+
+    // 新增行程
+    document.getElementById("eventForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const newEvent = {
+        id: `evt-${Date.now()}`,
+        title: el.evtTitle.value.trim(),
+        date: el.evtDate.value,
+        time: el.evtTime.value,
+        note: el.evtNote.value.trim()
+      };
+      if (!newEvent.title || !newEvent.date) return;
+
+      el.submitBtn.disabled = true;
+      setStatus("正在觸發 derek9501/calendar 的 GitHub Actions 工作流程...", "warn");
+
+      try {
+        await dispatchWorkflow({
+          action: "add",
+          id: newEvent.id,
+          title: newEvent.title,
+          date: newEvent.date,
+          time: newEvent.time,
+          note: newEvent.note
+        });
+
+        events.push(newEvent);
+        selectedDateStr = newEvent.date;
+        el.evtTitle.value = "";
+        el.evtTime.value = "";
+        el.evtNote.value = "";
+        renderAll();
+
+        setStatus("已成功觸發 GitHub Actions！等待雲端 Runner 寫入 data/events.json（約 15~30 秒）...", "warn");
+        pollAfterDispatch((list) => list.some((item) => item.id === newEvent.id));
+      } catch (err) {
+        setStatus(err.message, "err");
+      } finally {
+        el.submitBtn.disabled = false;
+      }
+    });
+
+    // 刪除行程
+    async function handleDeleteEvent(ev) {
+      if (!confirm(`確定要刪除「${ev.title}」嗎？`)) return;
+      setStatus(`正在觸發 GitHub Actions 刪除「${ev.title}」...`, "warn");
+      try {
+        await dispatchWorkflow({
+          action: "delete",
+          id: ev.id,
+          title: ev.title,
+          date: ev.date,
+          time: ev.time || "",
+          note: ev.note || ""
+        });
+        events = events.filter((item) => item.id !== ev.id);
+        renderAll();
+        setStatus("已送出刪除指令，等待 GitHub Actions 更新 data/events.json...", "warn");
+        pollAfterDispatch((list) => !list.some((item) => item.id === ev.id));
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    }
+
+    // 月份切換與按鈕綁定
+    document.getElementById("prevMonthBtn").addEventListener("click", () => {
+      currentViewDate.setMonth(currentViewDate.getMonth() - 1);
+      renderCalendar();
+    });
+    document.getElementById("nextMonthBtn").addEventListener("click", () => {
+      currentViewDate.setMonth(currentViewDate.getMonth() + 1);
+      renderCalendar();
+    });
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      setStatus("正在向 derek9501/calendar 讀取最新 data/events.json...", "warn");
+      fetchEventsFromGitHub();
+    });
+
+    // 設定視窗操作
+    document.getElementById("openSettingsBtn").addEventListener("click", () => {
+      const cfg = getConfig();
+      document.getElementById("cfgOwner").value = cfg.owner;
+      document.getElementById("cfgRepo").value = cfg.repo;
+      document.getElementById("cfgBranch").value = cfg.branch;
+      document.getElementById("cfgWorkflow").value = cfg.workflow;
+      document.getElementById("cfgFilePath").value = cfg.filePath;
+      document.getElementById("cfgToken").value = cfg.token;
+      el.settingsDialog.showModal();
+    });
+    document.getElementById("closeDialogBtn").addEventListener("click", () => el.settingsDialog.close());
+    document.getElementById("clearSettingsBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_CFG_KEY);
+      el.settingsDialog.close();
+      updateModeBadge();
+      setStatus("已清除本機儲存的 Token。", "warn");
+    });
+    document.getElementById("settingsForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cfg = {
+        owner: document.getElementById("cfgOwner").value.trim() || DEFAULT_CFG.owner,
+        repo: document.getElementById("cfgRepo").value.trim() || DEFAULT_CFG.repo,
+        branch: document.getElementById("cfgBranch").value.trim() || DEFAULT_CFG.branch,
+        workflow: document.getElementById("cfgWorkflow").value.trim() || DEFAULT_CFG.workflow,
+        filePath: document.getElementById("cfgFilePath").value.trim() || DEFAULT_CFG.filePath,
+        token: document.getElementById("cfgToken").value.trim()
+      };
+      localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(cfg));
+      el.settingsDialog.close();
+      updateModeBadge();
+      fetchEventsFromGitHub();
+    });
+
+    // 初始化
+    el.evtDate.value = selectedDateStr;
+    renderAll();
+    fetchEventsFromGitHub();
+  </script>
+</body>
+</html>
