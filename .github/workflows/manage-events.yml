@@ -1,0 +1,77 @@
+name: Manage Calendar Events
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "add or delete"
+        required: true
+        default: "add"
+        type: string
+      id:
+        description: "Event ID"
+        required: true
+        type: string
+      title:
+        description: "Event Title"
+        required: false
+        default: ""
+        type: string
+      date:
+        description: "Event Date (YYYY-MM-DD)"
+        required: false
+        default: ""
+        type: string
+      time:
+        description: "Event Time (HH:MM)"
+        required: false
+        default: ""
+        type: string
+      note:
+        description: "Event Note"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calendar-events-update
+  cancel-in-progress: false
+
+jobs:
+  update-events:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Update data/events.json
+        env:
+          EVT_ACTION: ${{ inputs.action }}
+          EVT_ID: ${{ inputs.id }}
+          EVT_TITLE: ${{ inputs.title }}
+          EVT_DATE: ${{ inputs.date }}
+          EVT_TIME: ${{ inputs.time }}
+          EVT_NOTE: ${{ inputs.note }}
+        run: node scripts/manage-events.mjs
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/events.json
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore(calendar): ${EVT_ACTION} event ${EVT_ID}"
+            git pull --rebase origin HEAD
+            git push
+          fi
